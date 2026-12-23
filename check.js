@@ -51,7 +51,9 @@ async function checkPlansOnCurrentTab(page, label) {
         }
         await page.waitForTimeout(500);
       } else {
-        console.log(`[${key}] Clicked (no popup or redirect).`);
+        const btns = await page.locator('button, a, [role="button"]').allInnerTexts();
+console.log(`[${key}] Clickables:`, [...new Set(btns.map(t => t.trim()).filter(Boolean))].join(' | '));
+
       }
     } catch (err) {
       console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
