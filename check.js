@@ -14,26 +14,22 @@ async function sendTelegram(message) {
 }
 
 async function checkCategory(page, categoryName, alertedSet) {
-  const planNames = ['Premium (Plan 1)', 'Ultimate (Plan 2)'];
+  const planNames = ['Plan 1', 'Plan 2'];
 
   try {
     const tab = page.getByText(categoryName, { exact: false }).first();
     await tab.click({ timeout: 8000 });
     await page.waitForTimeout(1500);
   } catch (err) {
-    const title = await page.title();
-    console.log(`[${categoryName}] Blocked or tab not found. Title: "${title}"`);
+    console.log(`[${categoryName}] Tab not found.`);
     return;
   }
 
-  // Find all buttons or links that look like plan purchase buttons
-  const buttons = page.locator('button, a').filter({ hasText: /go premium|get started|buy|subscribe|checkout|choose|select/i });
+  const buttons = page.locator('button:has-text("Start Now")');
   const count = await buttons.count();
 
   if (count === 0) {
-    // Print all visible button texts so we can see the exact label AntCloud uses
-    const allBtns = await page.locator('button').allInnerTexts();
-    console.log(`[${categoryName}] 0 matching buttons. All buttons on page:`, allBtns.map(t => t.trim()).filter(Boolean));
+    console.log(`[${categoryName}] No "Start Now" buttons found.`);
     return;
   }
 
@@ -43,10 +39,9 @@ async function checkCategory(page, categoryName, alertedSet) {
 
     try {
       const btn = buttons.nth(i);
-      const btnText = (await btn.innerText()).trim();
 
       if (await btn.isDisabled()) {
-        console.log(`[${key}] Full (disabled: "${btnText}").`);
+        console.log(`[${key}] Full (button disabled).`);
         continue;
       }
 
@@ -58,11 +53,18 @@ async function checkCategory(page, categoryName, alertedSet) {
       const isFull = /slots are full|sold out|no slots/i.test(bodyText);
 
       if (!currentUrl.includes('/pricing') || !isFull) {
-        console.log(`AVAILABLE: ${key} (clicked "${btnText}")`);
+        console.log(`AVAILABLE: ${key}`);
         await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
         alertedSet.add(key);
+        // Go back to pricing page if redirected
+        if (!currentUrl.includes('/pricing')) {
+          await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          await page.waitForTimeout(2500);
+          await page.getByText(categoryName, { exact: false }).first().click();
+          await page.waitForTimeout(1500);
+        }
       } else {
-        console.log(`[${key}] Full (clicked "${btnText}").`);
+        console.log(`[${key}] Full.`);
         await page.keyboard.press('Escape');
         await page.waitForTimeout(500);
       }
