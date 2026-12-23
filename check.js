@@ -14,23 +14,19 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkPlansOnCurrentTab(page, label) {
-  const plans = ['PREMIUM', 'ULTIMATE'];
-
+async function checkPlansOnCurrentTab(page, label, plans) {
   for (const plan of plans) {
     const key = `${label} - ${plan}`;
     try {
       await page.waitForTimeout(2000);
 
       const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).locator('visible=true').first();
-
       if (await goBtn.count() > 0) {
         await goBtn.scrollIntoViewIfNeeded();
         await goBtn.click({ timeout: 8000 });
         await page.waitForTimeout(3000);
       } else {
         const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).locator('visible=true').first();
-
         if (await cardTitle.count() === 0) {
           console.log(`[${key}] Plan card not found.`);
           continue;
@@ -39,8 +35,8 @@ async function checkPlansOnCurrentTab(page, label) {
         await cardTitle.click({ timeout: 8000 });
         await page.waitForTimeout(3000);
       }
-const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true').first();
 
+      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true').first();
       if (await checkoutBtn.count() > 0) {
         await checkoutBtn.scrollIntoViewIfNeeded();
         await checkoutBtn.click({ timeout: 8000 });
@@ -61,11 +57,11 @@ const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true
         }
       } else if (isFull) {
         console.log(`[${key}] Full.`);
-        const gotIt = page.getByText('GOT IT', { exact: false }).first();
+        const gotIt = page.getByText('GOT IT', { exact: false }).locator('visible=true').first();
         if (await gotIt.count() > 0) await gotIt.click();
         else await page.keyboard.press('Escape');
       } else {
-        console.log(`[${key}] Text:`, afterText.slice(-300).replace(/\n+/g, ' | '));
+        console.log(`[${key}] No popup/redirect. Buttons seen:`, await page.locator('button:visible').allInnerTexts());
       }
 
       await page.waitForTimeout(2000);
@@ -74,6 +70,15 @@ const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true
       await page.waitForTimeout(2000);
     }
   }
+}
+
+async function openTab(page, tabName, waitMs) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(1000);
+  const tab = page.getByText(tabName, { exact: false }).locator('visible=true').first();
+  await tab.scrollIntoViewIfNeeded();
+  await tab.click({ timeout: 10000 });
+  await page.waitForTimeout(waitMs);
 }
 
 (async () => {
@@ -120,17 +125,14 @@ const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true
     const loggedIn = await page.locator('button:has-text("Dashboard"), a:has-text("Dashboard")').count() > 0;
     console.log('Logged in status:', loggedIn);
 
-    await page.getByText('Intro Plans', { exact: false }).first().click({ timeout: 10000 });
-    await page.waitForTimeout(4000);
-    await checkPlansOnCurrentTab(page, 'Intro Plans');
+    await openTab(page, 'Intro Plans', 4000);
+    await checkPlansOnCurrentTab(page, 'Intro Plans', ['PREMIUM', 'ULTIMATE']);
 
-    await page.getByText('Advanced Plans', { exact: false }).first().click({ timeout: 10000 });
-    await page.waitForTimeout(4000);
-    await checkPlansOnCurrentTab(page, 'Advanced Plans');
+    await openTab(page, 'Advanced Plans', 4000);
+    await checkPlansOnCurrentTab(page, 'Advanced Plans', ['PREMIUM']);
 
-    await page.getByText('Night Plans', { exact: false }).first().click({ timeout: 10000 });
-    await page.waitForTimeout(6000);
-    await checkPlansOnCurrentTab(page, 'Night Plans');
+    await openTab(page, 'Night Plans', 6000);
+    await checkPlansOnCurrentTab(page, 'Night Plans', ['PREMIUM']);
   } catch (err) {
     console.log(`Error: ${err.message.split('\n')[0]}`);
   }
