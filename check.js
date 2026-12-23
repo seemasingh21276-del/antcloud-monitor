@@ -20,24 +20,39 @@ async function checkPlansOnCurrentTab(page, label) {
   for (const plan of plans) {
     const key = `${label} - ${plan}`;
     try {
-      const btn = page.getByText(new RegExp(`GO ${plan}|PROCEED TO CHECKOUT`, 'i')).first();
+      await page.waitForTimeout(2000);
 
-      if (await btn.count() === 0) {
-        console.log(`[${key}] Button not found.`);
+      // 1. Find the card's GO PREMIUM / GO ULTIMATE button (or PROCEED TO CHECKOUT if already centered)
+      const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).first();
+      if (await goBtn.count() > 0) {
+        await goBtn.scrollIntoViewIfNeeded();
+        await goBtn.click({ timeout: 8000 });
+        await page.waitForTimeout(3000); // Wait for card to slide/center into PROCEED TO CHECKOUT
+      } else {
+        // Fallback: click the plan title to center/select the card
+        const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).first();
+        if (await cardTitle.count() === 0) {
+          console.log(`[${key}] Plan card not found.`);
+          continue;
+        }
+        await cardTitle.scrollIntoViewIfNeeded();
+        await cardTitle.click({ timeout: 8000 });
+        await page.waitForTimeout(3000);
+      }
+
+      // 2. Now click PROCEED TO CHECKOUT on the centered card
+      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
+      if (await checkoutBtn.count() > 0) {
+        await checkoutBtn.scrollIntoViewIfNeeded();
+        await checkoutBtn.click({ timeout: 8000 });
+        await page.waitForTimeout(3000);
+      } else {
+        console.log(`[${key}] PROCEED TO CHECKOUT not found after selecting.`);
+        await page.waitForTimeout(2000);
         continue;
       }
 
-      await btn.scrollIntoViewIfNeeded();
-      await btn.click({ timeout: 6000 });
-      await page.waitForTimeout(1000);
-
-      // If clicking GO PREMIUM/ULTIMATE revealed PROCEED TO CHECKOUT, click it too
-      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
-      if (await checkoutBtn.count() > 0) {
-        await checkoutBtn.click({ timeout: 6000 });
-        await page.waitForTimeout(1500);
-      }
-
+      // 3. Check if checkout opened or slots are full
       const currentUrl = page.url();
       const afterText = await page.locator('body').innerText();
       const isFull = /slots are full|not available|sold out|no slots/i.test(afterText);
@@ -47,26 +62,31 @@ async function checkPlansOnCurrentTab(page, label) {
         await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
         if (!currentUrl.includes('/pricing')) {
           await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-          await page.waitForTimeout(3000);
+          await page.waitForTimeout(6000);
         }
       } else if (isFull) {
         console.log(`[${key}] Full.`);
         const gotIt = page.getByText('GOT IT', { exact: false }).first();
         if (await gotIt.count() > 0) await gotIt.click();
         else await page.keyboard.press('Escape');
-        await page.waitForTimeout(500);
       } else {
-        console.log(`[${key}] Clicked, no checkout/full popup. URL: ${currentUrl}`);
+        console.log(`[${key}] Clicked checkout, no popup/redirect. URL: ${currentUrl}`);
       }
+
+      await page.waitForTimeout(2000); // Cooldown before next plan (~10s per plan total)
     } catch (err) {
       console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
+      await page.waitForTimeout(2000);
     }
   }
 }
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+  });
 
   if (SESSION_RAW) {
     try {
@@ -98,35 +118,26 @@ async function checkPlansOnCurrentTab(page, label) {
 
   const page = await context.newPage();
 
-  page.on('response', async (res) => {
-    const type = res.request().resourceType();
-    const u = res.url();
-    if ((type === 'fetch' || type === 'xhr') && !/google|analytics|clarity|facebook|hotjar/i.test(u)) {
-      const body = await res.text().catch(() => '');
-      console.log('API:', u, '=>', body.slice(0, 200));
-    }
-  });
-
   try {
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(8000); // Extra wait for Cloudflare + page hydration
 
     const loggedIn = await page.locator('button:has-text("Dashboard"), a:has-text("Dashboard")').count() > 0;
     console.log('Logged in status:', loggedIn);
 
     // 1. Intro Plans
-    await page.getByText('Intro Plans', { exact: false }).first().click({ timeout: 8000 });
-    await page.waitForTimeout(1500);
+    await page.getByText('Intro Plans', { exact: false }).first().click({ timeout: 10000 });
+    await page.waitForTimeout(4000);
     await checkPlansOnCurrentTab(page, 'Intro Plans');
 
     // 2. Advanced Plans
-    await page.getByText('Advanced Plans', { exact: false }).first().click({ timeout: 8000 });
-    await page.waitForTimeout(1500);
+    await page.getByText('Advanced Plans', { exact: false }).first().click({ timeout: 10000 });
+    await page.waitForTimeout(4000);
     await checkPlansOnCurrentTab(page, 'Advanced Plans');
 
-    // 3. Night Plans (wait 4.5s for the animation to finish)
-    await page.getByText('Night Plans', { exact: false }).first().click({ timeout: 8000 });
-    await page.waitForTimeout(4500);
+    // 3. Night Plans (wait 6s for the full-screen animation to finish)
+    await page.getByText('Night Plans', { exact: false }).first().click({ timeout: 10000 });
+    await page.waitForTimeout(6000);
     await checkPlansOnCurrentTab(page, 'Night Plans');
   } catch (err) {
     console.log(`Error: ${err.message.split('\n')[0]}`);
