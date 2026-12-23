@@ -26,11 +26,13 @@ async function checkPlansOnCurrentTab(page, label) {
   const buttons = page.getByText(/GO PREMIUM|PROCEED TO CHECKOUT/i);
   const count = await buttons.count();
 
-  if (count === 0) {
-    console.log(`[${label}] Plan buttons not found.`);
-    return;
-  }
+if (count === 0) {
+  const lines = bodyText.split('\n').map(l => l.trim()).filter(Boolean);
+  console.log(`[${label}] Page text sample:`, lines.slice(10, 45).join(' | '));
+  return;
+}
 
+if
   for (let i = 0; i < Math.min(2, count); i++) {
     const key = `${label} - ${planNames[i]}`;
     try {
