@@ -21,7 +21,8 @@ async function checkPlansOnCurrentTab(page, label, plans) {
       await page.waitForTimeout(2000);
 
       // PREMIUM uses "GO PREMIUM"; ULTIMATE uses "PROCEED TO CHECKOUT"
-      const btnRegex = plan === 'PREMIUM' ? /^GO PREMIUM$/i : /PROCEED TO CHECKOUT/i;
+      const btnRegex = plan === 'PREMIUM' ? /GO PREMIUM|^PREMIUM$/i : /PROCEED TO CHECKOUT|GO ULTIMATE|^ULTIMATE$/i;
+
       const btn = page.getByText(btnRegex).locator('visible=true').first();
 
       if (await btn.count() === 0) {
