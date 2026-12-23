@@ -32,7 +32,6 @@ if (count === 0) {
   return;
 }
 
-if
   for (let i = 0; i < Math.min(2, count); i++) {
     const key = `${label} - ${planNames[i]}`;
     try {
