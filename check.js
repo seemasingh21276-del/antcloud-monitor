@@ -52,7 +52,7 @@ async function checkPlansOnCurrentTab(page, label) {
         }
         await page.waitForTimeout(500);
       } else {
-        const cardText = await card.locator('xpath=ancestor::div[2]').innerText().catch(() => '');
+        const cardText = await card.locator('xpath=ancestor::div[3]').innerText().catch(() => '');
 console.log(`[${key}] Card:`, cardText.replace(/\n+/g, ' | '));
 
 
