@@ -97,8 +97,16 @@ console.log(`[${key}] Clickables:`, [...new Set(btns.map(t => t.trim()).filter(B
       console.log('Session parse error:', err.message);
     }
   }
+const page = await context.newPage();
 
-  const page = await context.newPage();
+  page.on('response', async (res) => {
+  const u = res.url();
+  if (u.includes('antcloud') && res.headers()['content-type']?.includes('json')) {
+    const body = await res.text().catch(() => '');
+    console.log('API:', u, '=>', body.slice(0, 300));
+  }
+});
+
 
   try {
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
