@@ -40,17 +40,15 @@ async function checkPlansOnCurrentTab(page, label) {
         await page.waitForTimeout(3000);
       }
 
-      // 2. Now click PROCEED TO CHECKOUT on the centered card
-      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
-      if (await checkoutBtn.count() > 0) {
-        await checkoutBtn.scrollIntoViewIfNeeded();
-        await checkoutBtn.click({ timeout: 8000 });
-        await page.waitForTimeout(3000);
-      } else {
-        console.log(`[${key}] PROCEED TO CHECKOUT not found after selecting.`);
-        await page.waitForTimeout(2000);
-        continue;
-      }
+         // 2. Now click PROCEED TO CHECKOUT if it appears
+   const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
+   if (await checkoutBtn.count() > 0) {
+     await checkoutBtn.scrollIntoViewIfNeeded();
+     await checkoutBtn.click({ timeout: 8000 });
+     await page.waitForTimeout(3000);
+   }
+
+      
 
       // 3. Check if checkout opened or slots are full
       const currentUrl = page.url();
