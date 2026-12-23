@@ -22,13 +22,15 @@ async function checkPlansOnCurrentTab(page, label) {
     try {
       await page.waitForTimeout(2000);
 
-      const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).first();
+      const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).locator('visible=true').first();
+
       if (await goBtn.count() > 0) {
         await goBtn.scrollIntoViewIfNeeded();
         await goBtn.click({ timeout: 8000 });
         await page.waitForTimeout(3000);
       } else {
-        const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).first();
+        const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).locator('visible=true').first();
+
         if (await cardTitle.count() === 0) {
           console.log(`[${key}] Plan card not found.`);
           continue;
@@ -37,8 +39,8 @@ async function checkPlansOnCurrentTab(page, label) {
         await cardTitle.click({ timeout: 8000 });
         await page.waitForTimeout(3000);
       }
+const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true').first();
 
-      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
       if (await checkoutBtn.count() > 0) {
         await checkoutBtn.scrollIntoViewIfNeeded();
         await checkoutBtn.click({ timeout: 8000 });
