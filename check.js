@@ -118,12 +118,14 @@ async function checkIntroPlan(page, plan, shouldReload) {
   }
 
   const page = await context.newPage();
+
+
   const endTime = Date.now() + RUN_DURATION_MS;
   let cycle = 1;
 
   while (Date.now() < endTime) {
-    console.log(`--- Cycle ${cycle} (${new Date().toISOString()}) ---`);
-    await checkIntroPlan(page, 'PREMIUM', true);
+    await checkIntroPlan(page, 'PREMIUM', cycle === 1);
+    
     if (Date.now() >= endTime) break;
     await checkIntroPlan(page, 'ULTIMATE', false);
     cycle++;
