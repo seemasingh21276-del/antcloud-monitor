@@ -18,8 +18,9 @@ jobs:
       - name: Install Playwright
         run: |
           npm init -y
-          npm install playwright
-          npx playwright install chromium
+                    npm install patchright
+          npx patchright install chromium
+
 
       - name: Run Slot Checker
         env:
