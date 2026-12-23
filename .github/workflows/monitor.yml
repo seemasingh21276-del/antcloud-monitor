@@ -2,27 +2,26 @@ name: AntCloud Slot Monitor
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 jobs:
   check-slots:
     runs-on: ubuntu-latest
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
       - name: Install Playwright
         run: |
-          npm init -y
-                    npm install patchright
+          npm install patchright
           npx patchright install chromium
 
-
-      - name: Run Slot Checker
+      - name: Run 24/7 Slot Checker
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
