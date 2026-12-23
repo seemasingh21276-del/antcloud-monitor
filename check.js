@@ -65,7 +65,6 @@ async function sendTelegram(message) {
   }
 }
 
-}
 
 (async () => {
   const browser = await chromium.launch({
