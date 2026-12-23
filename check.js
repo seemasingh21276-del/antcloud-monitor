@@ -22,19 +22,25 @@ async function checkCategory(page, categoryName, setupAction, alertedSet) {
 
     try {
       await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await page.waitForTimeout(4000);
+      await page.waitForTimeout(3500);
 
       await setupAction(page);
       await page.waitForTimeout(1500);
 
-      const buttons = page.locator('button:has-text("GO PREMIUM"), button:has-text("SIGN IN"), button:has-text("PROCEED TO CHECKOUT")');
+      const buttons = page.locator('button:has-text("GO PREMIUM"), button:has-text("PROCEED TO CHECKOUT"), button:has-text("BUY NOW")');
       const count = await buttons.count();
       if (count <= i) {
-        console.log(`[${key}] Button not found.`);
+        console.log(`[${key}] Button not found (found ${count}).`);
         continue;
       }
 
-      await buttons.nth(i).click();
+      const btn = buttons.nth(i);
+      if (await btn.isDisabled()) {
+        console.log(`[${key}] Full (button disabled).`);
+        continue;
+      }
+
+      await btn.click({ timeout: 10000 });
       await page.waitForTimeout(2000);
 
       const currentUrl = page.url();
