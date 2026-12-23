@@ -21,8 +21,8 @@ async function checkCategory(page, categoryName, setupAction, alertedSet) {
     if (alertedSet.has(key)) continue;
 
     try {
-      await page.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
-      await page.waitForTimeout(2000);
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      await page.waitForTimeout(4000);
 
       await setupAction(page);
       await page.waitForTimeout(1500);
@@ -56,7 +56,10 @@ async function checkCategory(page, categoryName, setupAction, alertedSet) {
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+  });
+  const page = await context.newPage();
   const alertedSet = new Set();
 
   for (let round = 1; round <= 4; round++) {
