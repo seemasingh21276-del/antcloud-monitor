@@ -13,20 +13,25 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkCategory(page, categoryName, setupAction, alertedSet) {
+async function checkCategory(page, categoryName, alertedSet) {
   const planNames = ['Premium (Plan 1)', 'Ultimate (Plan 2)'];
+
+  try {
+    const tab = page.getByText(categoryName, { exact: false }).first();
+    await tab.click({ timeout: 8000 });
+    await page.waitForTimeout(1500);
+  } catch (err) {
+    const title = await page.title();
+    const preview = (await page.locator('body').innerText()).slice(0, 150).replace(/\s+/g, ' ');
+    console.log(`[${categoryName}] Tab not found. Title: "${title}" | Page: "${preview}"`);
+    return;
+  }
 
   for (let i = 0; i < 2; i++) {
     const key = `${categoryName} - ${planNames[i]}`;
     if (alertedSet.has(key)) continue;
 
     try {
-      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await page.waitForTimeout(3500);
-
-      await setupAction(page);
-      await page.waitForTimeout(1500);
-
       const buttons = page.locator('button:has-text("GO PREMIUM"), button:has-text("PROCEED TO CHECKOUT"), button:has-text("BUY NOW")');
       const count = await buttons.count();
       if (count <= i) {
@@ -36,11 +41,11 @@ async function checkCategory(page, categoryName, setupAction, alertedSet) {
 
       const btn = buttons.nth(i);
       if (await btn.isDisabled()) {
-        console.log(`[${key}] Full (button disabled).`);
+        console.log(`[${key}] Full (disabled).`);
         continue;
       }
 
-      await btn.click({ timeout: 10000 });
+      await btn.click({ timeout: 8000 });
       await page.waitForTimeout(2000);
 
       const currentUrl = page.url();
@@ -53,9 +58,12 @@ async function checkCategory(page, categoryName, setupAction, alertedSet) {
         alertedSet.add(key);
       } else {
         console.log(`[${key}] Full.`);
+        // Close popup if one opened
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
       }
     } catch (err) {
-      console.log(`[${key}] Error: ${err.message}`);
+      console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
     }
   }
 }
@@ -68,23 +76,21 @@ async function checkCategory(page, categoryName, setupAction, alertedSet) {
   const page = await context.newPage();
   const alertedSet = new Set();
 
-  for (let round = 1; round <= 4; round++) {
+  for (let round = 1; round <= 3; round++) {
     console.log(`--- Check Round ${round} ---`);
+    try {
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForTimeout(3500);
 
-    await checkCategory(page, 'Intro Plans', async (p) => {
-      await p.getByText('Intro Plans', { exact: false }).first().click();
-    }, alertedSet);
+      await checkCategory(page, 'Intro Plans', alertedSet);
+      await checkCategory(page, 'Advanced Plans', alertedSet);
+      await checkCategory(page, 'Night Plans', alertedSet);
+    } catch (err) {
+      console.log(`Round ${round} load error: ${err.message.split('\n')[0]}`);
+    }
 
-    await checkCategory(page, 'Advanced Plans', async (p) => {
-      await p.getByText('Advanced Plans', { exact: false }).first().click();
-    }, alertedSet);
-
-    await checkCategory(page, 'Night Plans', async (p) => {
-      await p.getByText('Night Plans', { exact: false }).first().click();
-    }, alertedSet);
-
-    if (round < 4) {
-      await new Promise(r => setTimeout(r, 45000));
+    if (round < 3) {
+      await new Promise(r => setTimeout(r, 30000));
     }
   }
 
