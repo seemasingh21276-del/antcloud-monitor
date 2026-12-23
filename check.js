@@ -15,41 +15,32 @@ async function sendTelegram(message) {
 }
 
 async function checkPlansOnCurrentTab(page, label) {
-  const planNames = ['Premium (Plan 1)', 'Ultimate (Plan 2)'];
+  const plans = ['PREMIUM', 'ULTIMATE'];
 
-  const bodyText = await page.locator('body').innerText();
-  if (/not available for/i.test(bodyText)) {
-    console.log(`[${label}] Full (status bar says Not Available).`);
-    return;
-  }
-
-  const buttons = page.getByText(/GO PREMIUM|PROCEED TO CHECKOUT/i);
-  const count = await buttons.count();
-
-if (count === 0) {
-  const lines = bodyText.split('\n').map(l => l.trim()).filter(Boolean);
-  console.log(`[${label}] Page text sample:`, lines.slice(45, 100).join(' | '));
-  return;
-}
-
-  for (let i = 0; i < Math.min(2, count); i++) {
-    const key = `${label} - ${planNames[i]}`;
+  for (const plan of plans) {
+    const key = `${label} - ${plan}`;
     try {
-      await buttons.nth(i).click({ timeout: 6000 });
-      await page.waitForTimeout(1200);
+      const card = page.getByText(plan, { exact: true }).first();
+      if (await card.count() === 0) {
+        console.log(`[${key}] Card not found.`);
+        continue;
+      }
+
+      await card.click({ timeout: 6000 });
+      await page.waitForTimeout(1500);
 
       const currentUrl = page.url();
       const afterText = await page.locator('body').innerText();
       const isFull = /slots are full|not available|sold out|no slots/i.test(afterText);
 
-      if (!currentUrl.includes('/pricing') || !isFull) {
+      if (!currentUrl.includes('/pricing') || /proceed to checkout|pay now|razorpay/i.test(afterText)) {
         console.log(`AVAILABLE: ${key}`);
         await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
         if (!currentUrl.includes('/pricing')) {
           await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
           await page.waitForTimeout(3000);
         }
-      } else {
+      } else if (isFull) {
         console.log(`[${key}] Full.`);
         const gotIt = page.getByText('GOT IT', { exact: false }).first();
         if (await gotIt.count() > 0) {
@@ -58,6 +49,8 @@ if (count === 0) {
           await page.keyboard.press('Escape');
         }
         await page.waitForTimeout(500);
+      } else {
+        console.log(`[${key}] Clicked (no popup or redirect).`);
       }
     } catch (err) {
       console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
@@ -121,10 +114,10 @@ if (count === 0) {
     await page.waitForTimeout(1500);
     await checkPlansOnCurrentTab(page, 'Advanced Plans');
 
-    // 3. Night Plans (wait 4.5s for the "SPECIAL NIGHT PRICING" animation to finish)
+    // 3. Night Plans (wait 4.5s for the animation to finish)
     await page.getByText('Night Plans', { exact: false }).first().click({ timeout: 8000 });
     await page.waitForTimeout(4500);
-    await checkPlansOnCurrentTab(page, 'Night Plans (Advanced)');
+    await checkPlansOnCurrentTab(page, 'Night Plans');
   } catch (err) {
     console.log(`Error: ${err.message.split('\n')[0]}`);
   }
