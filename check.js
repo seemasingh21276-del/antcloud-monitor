@@ -35,9 +35,11 @@ async function checkCategory(page, categoryName) {
   const count = await buttons.count();
 
   if (count === 0) {
-    console.log(`[${categoryName}] Logged-in buttons not found (session may have expired).`);
-    return;
+  const allBtns = await page.locator('button').allInnerTexts();
+  console.log(`[${categoryName}] Buttons found:`, allBtns.map(t => t.trim()).filter(Boolean));
+  return;
   }
+  
 
   for (let i = 0; i < Math.min(2, count); i++) {
     const key = `${categoryName} - ${planNames[i]}`;
