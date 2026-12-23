@@ -13,64 +13,23 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkCategory(page, categoryName, alertedSet) {
-  const planNames = ['Plan 1', 'Plan 2'];
-
+async function checkCategory(page, categoryName) {
   try {
     const tab = page.getByText(categoryName, { exact: false }).first();
     await tab.click({ timeout: 8000 });
-    await page.waitForTimeout(1500);
-  } catch (err) {
-    console.log(`[${categoryName}] Tab not found.`);
-    return;
-  }
+    await page.waitForTimeout(2000);
 
-  const buttons = page.locator('button:has-text("Start Now")');
-  const count = await buttons.count();
+    const bodyText = await page.locator('body').innerText();
+    const unavailableMatch = bodyText.match(/(not available|slots are full|sold out|no slots)[^\n]*/i);
 
-  if (count === 0) {
-    console.log(`[${categoryName}] No "Start Now" buttons found.`);
-    return;
-  }
-
-  for (let i = 0; i < Math.min(2, count); i++) {
-    const key = `${categoryName} - ${planNames[i]}`;
-    if (alertedSet.has(key)) continue;
-
-    try {
-      const btn = buttons.nth(i);
-
-      if (await btn.isDisabled()) {
-        console.log(`[${key}] Full (button disabled).`);
-        continue;
-      }
-
-      await btn.click({ timeout: 8000 });
-      await page.waitForTimeout(2000);
-
-      const currentUrl = page.url();
-      const bodyText = await page.locator('body').innerText();
-      const isFull = /slots are full|sold out|no slots/i.test(bodyText);
-
-      if (!currentUrl.includes('/pricing') || !isFull) {
-        console.log(`AVAILABLE: ${key}`);
-        await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
-        alertedSet.add(key);
-        // Go back to pricing page if redirected
-        if (!currentUrl.includes('/pricing')) {
-          await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-          await page.waitForTimeout(2500);
-          await page.getByText(categoryName, { exact: false }).first().click();
-          await page.waitForTimeout(1500);
-        }
-      } else {
-        console.log(`[${key}] Full.`);
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(500);
-      }
-    } catch (err) {
-      console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
+    if (unavailableMatch) {
+      console.log(`[${categoryName}] Full -> Found text: "${unavailableMatch[0].trim()}"`);
+    } else {
+      console.log(`[${categoryName}] POTENTIALLY AVAILABLE (no "Not Available" text found).`);
+      await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nCategory: ${categoryName}\nLink: ${URL}`);
     }
+  } catch (err) {
+    console.log(`[${categoryName}] Error: ${err.message.split('\n')[0]}`);
   }
 }
 
@@ -83,15 +42,14 @@ async function checkCategory(page, categoryName, alertedSet) {
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
   });
   const page = await context.newPage();
-  const alertedSet = new Set();
 
   try {
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(4000);
 
-    await checkCategory(page, 'Intro Plans', alertedSet);
-    await checkCategory(page, 'Advanced Plans', alertedSet);
-    await checkCategory(page, 'Night Plans', alertedSet);
+    await checkCategory(page, 'Intro Plans');
+    await checkCategory(page, 'Advanced Plans');
+    await checkCategory(page, 'Night Plans');
   } catch (err) {
     console.log(`Load error: ${err.message.split('\n')[0]}`);
   }
