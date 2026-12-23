@@ -15,27 +15,35 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkPlansOnCurrentTab(page, label) {
+ async function checkPlansOnCurrentTab(page, label) {
   const plans = ['PREMIUM', 'ULTIMATE'];
 
   for (const plan of plans) {
     const key = `${label} - ${plan}`;
     try {
-      const card = page.getByText(new RegExp(`^${plan}$`, 'i')).first();
+      const btn = page.getByText(new RegExp(`GO ${plan}|PROCEED TO CHECKOUT`, 'i')).first();
 
-      if (await card.count() === 0) {
-        console.log(`[${key}] Card not found.`);
+      if (await btn.count() === 0) {
+        console.log(`[${key}] Button not found.`);
         continue;
       }
 
-      await card.click({ timeout: 6000 });
-      await page.waitForTimeout(1500);
+      await btn.scrollIntoViewIfNeeded();
+      await btn.click({ timeout: 6000 });
+      await page.waitForTimeout(1000);
+
+      // If clicking GO PREMIUM/ULTIMATE revealed PROCEED TO CHECKOUT, click it too
+      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
+      if (await checkoutBtn.count() > 0) {
+        await checkoutBtn.click({ timeout: 6000 });
+        await page.waitForTimeout(1500);
+      }
 
       const currentUrl = page.url();
       const afterText = await page.locator('body').innerText();
       const isFull = /slots are full|not available|sold out|no slots/i.test(afterText);
 
-      if (!currentUrl.includes('/pricing') || /proceed to checkout|pay now|razorpay/i.test(afterText)) {
+      if (!currentUrl.includes('/pricing') || /pay now|razorpay/i.test(afterText)) {
         console.log(`AVAILABLE: ${key}`);
         await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
         if (!currentUrl.includes('/pricing')) {
@@ -45,22 +53,18 @@ async function checkPlansOnCurrentTab(page, label) {
       } else if (isFull) {
         console.log(`[${key}] Full.`);
         const gotIt = page.getByText('GOT IT', { exact: false }).first();
-        if (await gotIt.count() > 0) {
-          await gotIt.click();
-        } else {
-          await page.keyboard.press('Escape');
-        }
+        if (await gotIt.count() > 0) await gotIt.click();
+        else await page.keyboard.press('Escape');
         await page.waitForTimeout(500);
       } else {
-        const idx = afterText.indexOf('RTX A4000');
-console.log(`[${key}] Below card:`, afterText.slice(idx, idx + 300).replace(/\n+/g, ' | '));
-
-
+        console.log(`[${key}] Clicked, no checkout/full popup. URL: ${currentUrl}`);
       }
     } catch (err) {
       console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
     }
   }
+}
+
 }
 
 (async () => {
