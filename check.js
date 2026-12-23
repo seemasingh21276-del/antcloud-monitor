@@ -1,4 +1,5 @@
-const { chromium } = require('playwright');
+const { chromium } = require('patchright');
+
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
