@@ -20,28 +20,18 @@ async function checkPlansOnCurrentTab(page, label, plans) {
     try {
       await page.waitForTimeout(2000);
 
-      const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).locator('visible=true').first();
-      if (await goBtn.count() > 0) {
-        await goBtn.scrollIntoViewIfNeeded();
-        await goBtn.click({ timeout: 8000 });
-        await page.waitForTimeout(3000);
-      } else {
-        const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).locator('visible=true').first();
-        if (await cardTitle.count() === 0) {
-          console.log(`[${key}] Plan card not found.`);
-          continue;
-        }
-        await cardTitle.scrollIntoViewIfNeeded();
-        await cardTitle.click({ timeout: 8000 });
-        await page.waitForTimeout(3000);
+      // PREMIUM uses "GO PREMIUM"; ULTIMATE uses "PROCEED TO CHECKOUT"
+      const btnRegex = plan === 'PREMIUM' ? /^GO PREMIUM$/i : /PROCEED TO CHECKOUT/i;
+      const btn = page.getByText(btnRegex).locator('visible=true').first();
+
+      if (await btn.count() === 0) {
+        console.log(`[${key}] Button not found.`);
+        continue;
       }
 
-      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true').first();
-      if (await checkoutBtn.count() > 0) {
-        await checkoutBtn.scrollIntoViewIfNeeded();
-        await checkoutBtn.click({ timeout: 8000 });
-        await page.waitForTimeout(3000);
-      }
+      await btn.scrollIntoViewIfNeeded();
+      await btn.click({ timeout: 8000 });
+      await page.waitForTimeout(3000);
 
       const currentUrl = page.url();
       const afterText = await page.locator('body').innerText();
@@ -61,7 +51,7 @@ async function checkPlansOnCurrentTab(page, label, plans) {
         if (await gotIt.count() > 0) await gotIt.click();
         else await page.keyboard.press('Escape');
       } else {
-        console.log(`[${key}] No popup/redirect. Buttons seen:`, await page.locator('button:visible').allInnerTexts());
+        console.log(`[${key}] Clicked, no popup/redirect. URL: ${currentUrl}`);
       }
 
       await page.waitForTimeout(2000);
