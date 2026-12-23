@@ -5,6 +5,10 @@ const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const SESSION_RAW = process.env.ANTCLOUD_SESSION;
 const URL = 'https://antcloud.co/pricing';
 
+const RUN_DURATION_MS = 65 * 60 * 1000; // 65 mins = 5-min overlap, zero gap
+const ALERT_COOLDOWN_MS = 5 * 60 * 1000; // Wait 5 mins before re-alerting
+const lastAlert = {};
+
 async function sendTelegram(message) {
   const api = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
   await fetch(api, {
@@ -20,7 +24,7 @@ async function checkIntroPlan(page, plan, shouldReload) {
     if (shouldReload) {
       await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
     }
-    await page.waitForTimeout(10000);
+    await page.waitForTimeout(10000); // 10-second wait per plan
 
     const introTab = page.getByText('Intro Plans', { exact: false }).locator('visible=true').first();
     if (await introTab.count() > 0) {
@@ -59,7 +63,12 @@ async function checkIntroPlan(page, plan, shouldReload) {
 
     if (isCheckoutPage) {
       console.log(`AVAILABLE: ${key}`);
-      await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${currentUrl || URL}`);
+      const now = Date.now();
+      if (!lastAlert[key] || now - lastAlert[key] > ALERT_COOLDOWN_MS) {
+        await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${currentUrl || URL}`);
+        lastAlert[key] = now;
+      }
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
     } else if (isFull) {
       console.log(`[${key}] Full.`);
       const gotIt = page.getByText('GOT IT', { exact: false }).locator('visible=true').first();
@@ -109,13 +118,17 @@ async function checkIntroPlan(page, plan, shouldReload) {
   }
 
   const page = await context.newPage();
+  const endTime = Date.now() + RUN_DURATION_MS;
+  let cycle = 1;
 
-  try {
+  while (Date.now() < endTime) {
+    console.log(`--- Cycle ${cycle} (${new Date().toISOString()}) ---`);
     await checkIntroPlan(page, 'PREMIUM', true);
+    if (Date.now() >= endTime) break;
     await checkIntroPlan(page, 'ULTIMATE', false);
-  } catch (err) {
-    console.log(`Error: ${err.message.split('\n')[0]}`);
+    cycle++;
   }
 
+  console.log('65-minute run complete. Handing off to next scheduled run.');
   await browser.close();
 })();
