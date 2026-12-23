@@ -52,8 +52,8 @@ async function checkPlansOnCurrentTab(page, label) {
         }
         await page.waitForTimeout(500);
       } else {
-        const cardText = await card.locator('xpath=ancestor::div[3]').innerText().catch(() => '');
-console.log(`[${key}] Card:`, cardText.replace(/\n+/g, ' | '));
+        const idx = afterText.indexOf('RTX A4000');
+console.log(`[${key}] Below card:`, afterText.slice(idx, idx + 300).replace(/\n+/g, ' | '));
 
 
       }
