@@ -24,8 +24,10 @@ async function checkPlansOnCurrentTab(page, label, plans) {
       const btnRegex = plan === 'PREMIUM' ? /GO PREMIUM/i : /PROCEED TO CHECKOUT|GO ULTIMATE/i;
 
       const btn = page.getByText(btnRegex).locator('visible=true').first();
+if (await btn.count() === 0) {
 
-      if (await btn.count() === 0) {
+      console.log(`[${key}] Buttons:`, await page.locator('button:visible').allInnerTexts());
+
         console.log(`[${key}] Button not found.`);
         continue;
       }
