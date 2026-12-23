@@ -14,64 +14,59 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkPlansOnCurrentTab(page, label, plans) {
-  for (const plan of plans) {
-    const key = `${label} - ${plan}`;
-    try {
-      await page.waitForTimeout(2000);
+async function checkIntroPlan(page, plan) {
+  const key = `Intro Plans - ${plan}`;
+  try {
+    // Refresh page and wait 10 seconds for each plan
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(10000);
 
-      // PREMIUM uses "GO PREMIUM"; ULTIMATE uses "PROCEED TO CHECKOUT"
-      const btnRegex = plan === 'PREMIUM' ? /GO PREMIUM/i : /PROCEED TO CHECKOUT|GO ULTIMATE/i;
-
-      const btn = page.getByText(btnRegex).locator('visible=true').first();
-if (await btn.count() === 0) {
-
-      console.log(`[${key}] Buttons:`, await page.locator('button:visible').allInnerTexts());
-
-        console.log(`[${key}] Button not found.`);
-        continue;
-      }
-
-      await btn.scrollIntoViewIfNeeded();
-      await btn.click({ timeout: 8000 });
+    const introTab = page.getByText('Intro Plans', { exact: false }).locator('visible=true').first();
+    if (await introTab.count() > 0) {
+      await introTab.scrollIntoViewIfNeeded();
+      await introTab.click({ timeout: 10000 });
       await page.waitForTimeout(3000);
-
-      const currentUrl = page.url();
-      const afterText = await page.locator('body').innerText();
-      const isFull = /slots are full|not available|sold out|no slots/i.test(afterText);
-      const isCheckoutPage = !currentUrl.includes('/pricing') || /confirm|pay now|razorpay|qr code|upi/i.test(afterText);
-
-      if (isCheckoutPage) {
-        console.log(`AVAILABLE: ${key}`);
-        await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${currentUrl || URL}`);
-        if (!currentUrl.includes('/pricing')) {
-          await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-          await page.waitForTimeout(6000);
-        }
-      } else if (isFull) {
-        console.log(`[${key}] Full.`);
-        const gotIt = page.getByText('GOT IT', { exact: false }).locator('visible=true').first();
-        if (await gotIt.count() > 0) await gotIt.click();
-        else await page.keyboard.press('Escape');
-      } else {
-        console.log(`[${key}] Clicked, no popup/redirect. URL: ${currentUrl}`);
-      }
-
-      await page.waitForTimeout(2000);
-    } catch (err) {
-      console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
-      await page.waitForTimeout(2000);
     }
-  }
-}
 
-async function openTab(page, tabName, waitMs) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(1000);
-  const tab = page.getByText(tabName, { exact: false }).locator('visible=true').first();
-  await tab.scrollIntoViewIfNeeded();
-  await tab.click({ timeout: 10000 });
-  await page.waitForTimeout(waitMs);
+    const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).locator('visible=true').first();
+    if (await goBtn.count() > 0) {
+      await goBtn.scrollIntoViewIfNeeded();
+      await goBtn.click({ timeout: 8000 });
+      await page.waitForTimeout(3000);
+    } else {
+      const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).locator('visible=true').first();
+      if (await cardTitle.count() === 0) {
+        console.log(`[${key}] Plan card not found.`);
+        return;
+      }
+      await cardTitle.scrollIntoViewIfNeeded();
+      await cardTitle.click({ timeout: 8000 });
+      await page.waitForTimeout(3000);
+    }
+
+    const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).locator('visible=true').first();
+    if (await checkoutBtn.count() > 0) {
+      await checkoutBtn.scrollIntoViewIfNeeded();
+      await checkoutBtn.click({ timeout: 8000 });
+      await page.waitForTimeout(3000);
+    }
+
+    const currentUrl = page.url();
+    const afterText = await page.locator('body').innerText();
+    const isFull = /slots are full|not available|sold out|no slots/i.test(afterText);
+    const isCheckoutPage = !currentUrl.includes('/pricing') || /confirm|pay now|razorpay|qr code|upi/i.test(afterText);
+
+    if (isCheckoutPage) {
+      console.log(`AVAILABLE: ${key}`);
+      await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${currentUrl || URL}`);
+    } else if (isFull) {
+      console.log(`[${key}] Full.`);
+    } else {
+      console.log(`[${key}] Status unclear. URL: ${currentUrl}`);
+    }
+  } catch (err) {
+    console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
+  }
 }
 
 (async () => {
@@ -112,20 +107,8 @@ async function openTab(page, tabName, waitMs) {
   const page = await context.newPage();
 
   try {
-    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(8000);
-
-    const loggedIn = await page.locator('button:has-text("Dashboard"), a:has-text("Dashboard")').count() > 0;
-    console.log('Logged in status:', loggedIn);
-
-    await openTab(page, 'Intro Plans', 4000);
-    await checkPlansOnCurrentTab(page, 'Intro Plans', ['PREMIUM', 'ULTIMATE']);
-
-    await openTab(page, 'Advanced Plans', 4000);
-    await checkPlansOnCurrentTab(page, 'Advanced Plans', ['PREMIUM']);
-
-    await openTab(page, 'Night Plans', 6000);
-    await checkPlansOnCurrentTab(page, 'Night Plans', ['PREMIUM']);
+    await checkIntroPlan(page, 'PREMIUM');
+    await checkIntroPlan(page, 'ULTIMATE');
   } catch (err) {
     console.log(`Error: ${err.message.split('\n')[0]}`);
   }
