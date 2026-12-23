@@ -22,14 +22,12 @@ async function checkPlansOnCurrentTab(page, label) {
     try {
       await page.waitForTimeout(2000);
 
-      // 1. Find the card's GO PREMIUM / GO ULTIMATE button (or PROCEED TO CHECKOUT if already centered)
       const goBtn = page.getByText(new RegExp(`^GO ${plan}$`, 'i')).first();
       if (await goBtn.count() > 0) {
         await goBtn.scrollIntoViewIfNeeded();
         await goBtn.click({ timeout: 8000 });
-        await page.waitForTimeout(3000); // Wait for card to slide/center into PROCEED TO CHECKOUT
+        await page.waitForTimeout(3000);
       } else {
-        // Fallback: click the plan title to center/select the card
         const cardTitle = page.getByText(new RegExp(`^${plan}$`, 'i')).first();
         if (await cardTitle.count() === 0) {
           console.log(`[${key}] Plan card not found.`);
@@ -40,24 +38,21 @@ async function checkPlansOnCurrentTab(page, label) {
         await page.waitForTimeout(3000);
       }
 
-         // 2. Now click PROCEED TO CHECKOUT if it appears
-   const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
-   if (await checkoutBtn.count() > 0) {
-     await checkoutBtn.scrollIntoViewIfNeeded();
-     await checkoutBtn.click({ timeout: 8000 });
-     await page.waitForTimeout(3000);
-   }
+      const checkoutBtn = page.getByText(/PROCEED TO CHECKOUT/i).first();
+      if (await checkoutBtn.count() > 0) {
+        await checkoutBtn.scrollIntoViewIfNeeded();
+        await checkoutBtn.click({ timeout: 8000 });
+        await page.waitForTimeout(3000);
+      }
 
-      
-
-      // 3. Check if checkout opened or slots are full
       const currentUrl = page.url();
       const afterText = await page.locator('body').innerText();
       const isFull = /slots are full|not available|sold out|no slots/i.test(afterText);
+      const isCheckoutPage = !currentUrl.includes('/pricing') || /confirm|pay now|razorpay|qr code|upi/i.test(afterText);
 
-      if (!currentUrl.includes('/pricing') || /pay now|razorpay/i.test(afterText)) {
+      if (isCheckoutPage) {
         console.log(`AVAILABLE: ${key}`);
-        await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
+        await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${currentUrl || URL}`);
         if (!currentUrl.includes('/pricing')) {
           await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
           await page.waitForTimeout(6000);
@@ -68,10 +63,10 @@ async function checkPlansOnCurrentTab(page, label) {
         if (await gotIt.count() > 0) await gotIt.click();
         else await page.keyboard.press('Escape');
       } else {
-        console.log(`[${key}] Clicked checkout, no popup/redirect. URL: ${currentUrl}`);
+        console.log(`[${key}] Text:`, afterText.slice(-300).replace(/\n+/g, ' | '));
       }
 
-      await page.waitForTimeout(2000); // Cooldown before next plan (~10s per plan total)
+      await page.waitForTimeout(2000);
     } catch (err) {
       console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
       await page.waitForTimeout(2000);
@@ -118,22 +113,19 @@ async function checkPlansOnCurrentTab(page, label) {
 
   try {
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(8000); // Extra wait for Cloudflare + page hydration
+    await page.waitForTimeout(8000);
 
     const loggedIn = await page.locator('button:has-text("Dashboard"), a:has-text("Dashboard")').count() > 0;
     console.log('Logged in status:', loggedIn);
 
-    // 1. Intro Plans
     await page.getByText('Intro Plans', { exact: false }).first().click({ timeout: 10000 });
     await page.waitForTimeout(4000);
     await checkPlansOnCurrentTab(page, 'Intro Plans');
 
-    // 2. Advanced Plans
     await page.getByText('Advanced Plans', { exact: false }).first().click({ timeout: 10000 });
     await page.waitForTimeout(4000);
     await checkPlansOnCurrentTab(page, 'Advanced Plans');
 
-    // 3. Night Plans (wait 6s for the full-screen animation to finish)
     await page.getByText('Night Plans', { exact: false }).first().click({ timeout: 10000 });
     await page.waitForTimeout(6000);
     await checkPlansOnCurrentTab(page, 'Night Plans');
