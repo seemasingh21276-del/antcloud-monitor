@@ -100,12 +100,14 @@ console.log(`[${key}] Clickables:`, [...new Set(btns.map(t => t.trim()).filter(B
 const page = await context.newPage();
 
   page.on('response', async (res) => {
+  const type = res.request().resourceType();
   const u = res.url();
-  if (u.includes('antcloud') && res.headers()['content-type']?.includes('json')) {
+  if ((type === 'fetch' || type === 'xhr') && !/google|analytics|clarity|facebook|hotjar/i.test(u)) {
     const body = await res.text().catch(() => '');
-    console.log('API:', u, '=>', body.slice(0, 300));
+    console.log('API:', u, '=>', body.slice(0, 200));
   }
 });
+;
 
 
   try {
