@@ -1,6 +1,5 @@
 const { chromium } = require('patchright');
 
-
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const SESSION_RAW = process.env.ANTCLOUD_SESSION;
@@ -15,7 +14,7 @@ async function sendTelegram(message) {
   });
 }
 
- async function checkPlansOnCurrentTab(page, label) {
+async function checkPlansOnCurrentTab(page, label) {
   const plans = ['PREMIUM', 'ULTIMATE'];
 
   for (const plan of plans) {
@@ -65,15 +64,9 @@ async function sendTelegram(message) {
   }
 }
 
-
 (async () => {
-  const browser = await chromium.launch({
-    headless: true,
-    args: ['--disable-blink-features=AutomationControlled']
-  });
-  const context = await browser.newContext({
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-  });
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 
   if (SESSION_RAW) {
     try {
@@ -102,18 +95,17 @@ async function sendTelegram(message) {
       console.log('Session parse error:', err.message);
     }
   }
-const page = await context.newPage();
+
+  const page = await context.newPage();
 
   page.on('response', async (res) => {
-  const type = res.request().resourceType();
-  const u = res.url();
-  if ((type === 'fetch' || type === 'xhr') && !/google|analytics|clarity|facebook|hotjar/i.test(u)) {
-    const body = await res.text().catch(() => '');
-    console.log('API:', u, '=>', body.slice(0, 200));
-  }
-});
-;
-
+    const type = res.request().resourceType();
+    const u = res.url();
+    if ((type === 'fetch' || type === 'xhr') && !/google|analytics|clarity|facebook|hotjar/i.test(u)) {
+      const body = await res.text().catch(() => '');
+      console.log('API:', u, '=>', body.slice(0, 200));
+    }
+  });
 
   try {
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
