@@ -52,8 +52,9 @@ async function checkPlansOnCurrentTab(page, label) {
         }
         await page.waitForTimeout(500);
       } else {
-        const btns = await page.locator('button, a, [role="button"]').allInnerTexts();
-console.log(`[${key}] Clickables:`, [...new Set(btns.map(t => t.trim()).filter(Boolean))].join(' | '));
+        const cardText = await card.locator('xpath=ancestor::div[2]').innerText().catch(() => '');
+console.log(`[${key}] Card:`, cardText.replace(/\n+/g, ' | '));
+
 
       }
     } catch (err) {
