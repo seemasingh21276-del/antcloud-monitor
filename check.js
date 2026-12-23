@@ -14,11 +14,12 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkIntroPlan(page, plan) {
+async function checkIntroPlan(page, plan, shouldReload) {
   const key = `Intro Plans - ${plan}`;
   try {
-    // Refresh page and wait 10 seconds for each plan
-    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (shouldReload) {
+      await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    }
     await page.waitForTimeout(10000);
 
     const introTab = page.getByText('Intro Plans', { exact: false }).locator('visible=true').first();
@@ -61,6 +62,9 @@ async function checkIntroPlan(page, plan) {
       await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${currentUrl || URL}`);
     } else if (isFull) {
       console.log(`[${key}] Full.`);
+      const gotIt = page.getByText('GOT IT', { exact: false }).locator('visible=true').first();
+      if (await gotIt.count() > 0) await gotIt.click();
+      else await page.keyboard.press('Escape');
     } else {
       console.log(`[${key}] Status unclear. URL: ${currentUrl}`);
     }
@@ -107,8 +111,8 @@ async function checkIntroPlan(page, plan) {
   const page = await context.newPage();
 
   try {
-    await checkIntroPlan(page, 'PREMIUM');
-    await checkIntroPlan(page, 'ULTIMATE');
+    await checkIntroPlan(page, 'PREMIUM', true);
+    await checkIntroPlan(page, 'ULTIMATE', false);
   } catch (err) {
     console.log(`Error: ${err.message.split('\n')[0]}`);
   }
