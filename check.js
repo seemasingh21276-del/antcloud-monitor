@@ -20,7 +20,8 @@ async function checkPlansOnCurrentTab(page, label) {
   for (const plan of plans) {
     const key = `${label} - ${plan}`;
     try {
-      const card = page.getByText(plan, { exact: true }).first();
+      const card = page.getByText(new RegExp(`^${plan}$`, 'i')).first();
+
       if (await card.count() === 0) {
         console.log(`[${key}] Card not found.`);
         continue;
