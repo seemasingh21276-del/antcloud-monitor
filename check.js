@@ -14,44 +14,28 @@ async function sendTelegram(message) {
   });
 }
 
-async function checkCategory(page, categoryName) {
+async function checkPlansOnCurrentTab(page, label) {
   const planNames = ['Premium (Plan 1)', 'Ultimate (Plan 2)'];
 
-  try {
-    await page.getByText(categoryName, { exact: false }).first().click({ timeout: 8000 });
-    await page.waitForTimeout(1500);
-  } catch {
-    console.log(`[${categoryName}] Tab not found.`);
-    return;
-  }
-
   const bodyText = await page.locator('body').innerText();
-  if (/not available|slots are full|sold out|no slots/i.test(bodyText)) {
-    console.log(`[${categoryName}] Full (status bar says Not Available / Full).`);
+  if (/not available for/i.test(bodyText)) {
+    console.log(`[${label}] Full (status bar says Not Available).`);
     return;
   }
 
-  const buttons = page.locator('button:has-text("GO PREMIUM"), button:has-text("PROCEED TO CHECKOUT")');
+  const buttons = page.getByText(/GO PREMIUM|PROCEED TO CHECKOUT/i);
   const count = await buttons.count();
 
   if (count === 0) {
-  const allBtns = await page.locator('button').allInnerTexts();
-  console.log(`[${categoryName}] Buttons found:`, allBtns.map(t => t.trim()).filter(Boolean));
-  return;
+    console.log(`[${label}] Plan buttons not found.`);
+    return;
   }
-  
 
   for (let i = 0; i < Math.min(2, count); i++) {
-    const key = `${categoryName} - ${planNames[i]}`;
+    const key = `${label} - ${planNames[i]}`;
     try {
-      const btn = buttons.nth(i);
-      if (await btn.isDisabled()) {
-        console.log(`[${key}] Full (button disabled).`);
-        continue;
-      }
-
-      await btn.click({ timeout: 6000 });
-      await page.waitForTimeout(1500);
+      await buttons.nth(i).click({ timeout: 6000 });
+      await page.waitForTimeout(1200);
 
       const currentUrl = page.url();
       const afterText = await page.locator('body').innerText();
@@ -62,14 +46,17 @@ async function checkCategory(page, categoryName) {
         await sendTelegram(`🚨 ANTCLOUD SLOT AVAILABLE!\n\nPlan: ${key}\nLink: ${URL}`);
         if (!currentUrl.includes('/pricing')) {
           await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-          await page.waitForTimeout(2500);
-          await page.getByText(categoryName, { exact: false }).first().click();
-          await page.waitForTimeout(1500);
+          await page.waitForTimeout(3000);
         }
       } else {
         console.log(`[${key}] Full.`);
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(400);
+        const gotIt = page.getByText('GOT IT', { exact: false }).first();
+        if (await gotIt.count() > 0) {
+          await gotIt.click();
+        } else {
+          await page.keyboard.press('Escape');
+        }
+        await page.waitForTimeout(500);
       }
     } catch (err) {
       console.log(`[${key}] Error: ${err.message.split('\n')[0]}`);
@@ -123,9 +110,20 @@ async function checkCategory(page, categoryName) {
     const loggedIn = await page.locator('button:has-text("Dashboard"), a:has-text("Dashboard")').count() > 0;
     console.log('Logged in status:', loggedIn);
 
-    await checkCategory(page, 'Intro Plans');
-    await checkCategory(page, 'Advanced Plans');
-    await checkCategory(page, 'Night Plans');
+    // 1. Intro Plans
+    await page.getByText('Intro Plans', { exact: false }).first().click({ timeout: 8000 });
+    await page.waitForTimeout(1500);
+    await checkPlansOnCurrentTab(page, 'Intro Plans');
+
+    // 2. Advanced Plans
+    await page.getByText('Advanced Plans', { exact: false }).first().click({ timeout: 8000 });
+    await page.waitForTimeout(1500);
+    await checkPlansOnCurrentTab(page, 'Advanced Plans');
+
+    // 3. Night Plans (wait 4.5s for the "SPECIAL NIGHT PRICING" animation to finish)
+    await page.getByText('Night Plans', { exact: false }).first().click({ timeout: 8000 });
+    await page.waitForTimeout(4500);
+    await checkPlansOnCurrentTab(page, 'Night Plans (Advanced)');
   } catch (err) {
     console.log(`Error: ${err.message.split('\n')[0]}`);
   }
