@@ -28,7 +28,7 @@ async function checkPlansOnCurrentTab(page, label) {
 
 if (count === 0) {
   const lines = bodyText.split('\n').map(l => l.trim()).filter(Boolean);
-  console.log(`[${label}] Page text sample:`, lines.slice(10, 45).join(' | '));
+  console.log(`[${label}] Page text sample:`, lines.slice(45, 100).join(' | '));
   return;
 }
 
